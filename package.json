@@ -70,8 +70,8 @@
   "devDependencies": {
     "@biomejs/biome": "^1.9.4",
     "@modelcontextprotocol/sdk": "^1.32.2",
-    "@types/node": "^22.15.2",
-    "esbuild": "^0.28.1",
+    "@types/node": "^22.20.7",
+    "esbuild": "^0.28.2",
     "typescript": "^5.8.3",
     "zod": "^4.6.6"
   },
