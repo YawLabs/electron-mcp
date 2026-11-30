@@ -340,7 +340,9 @@ info "Build + tests passed"
 # it ran. It is the only runtime proof that every tool still answers under
 # bare --permission -- what ELECTRON_MCP_SANDBOX=1 ships -- so a release must
 # not go out on a skip. Re-run just that file and read node:test's own count.
-SANDBOX_TAP=$(cd dist && node --test-timeout=300000 --test sandbox.test.js 2>&1) || fail "sandbox differential failed:
+# --test-reporter=tap is pinned: Node 26 defaults to the spec reporter even
+# when piped, which prints "ℹ skipped 0" and never matches the TAP line below.
+SANDBOX_TAP=$(cd dist && node --test-timeout=300000 --test-reporter=tap --test sandbox.test.js 2>&1) || fail "sandbox differential failed:
 $SANDBOX_TAP"
 if ! echo "$SANDBOX_TAP" | grep -q '^# skipped 0$'; then
   fail "The sandbox differential was skipped: no oam at or above OAM_MIN (see bin/electron-mcp.mjs) was found on OAM_BIN, in ~/.oam/bin, or on PATH. Install one from https://oamjs.org or set OAM_BIN, so the release is verified under --permission."
