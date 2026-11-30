@@ -129,11 +129,11 @@ try {
   });
 
   // 3. electron_knowledge_version -- exercises the footer-exemption path
-  //    and confirms the embedded version metadata advertises v28-v41.
+  //    and confirms the embedded version metadata advertises v28-v45.
   const kvRes = await client.callTool({ name: "electron_knowledge_version", arguments: {} });
   const kvText = kvRes.content[0].text;
-  check("knowledge_version advertises v28-v41 supported range", () => {
-    if (!/v?28/.test(kvText) || !/v?41/.test(kvText)) {
+  check("knowledge_version advertises v28-v45 supported range", () => {
+    if (!/v?28/.test(kvText) || !/v?45/.test(kvText)) {
       throw new Error(`range not found in: ${kvText.slice(0, 200)}`);
     }
   });

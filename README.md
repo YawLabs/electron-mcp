@@ -2,7 +2,7 @@
 
 [![Add to Yaw MCP](https://yaw.sh/yaw-mcp-button.svg)](https://yaw.sh/mcp/install?name=Electron&command=npx&args=-y%2C%40yawlabs%2Felectron-mcp&description=Electron.js%20development%20intelligence%20-%20IPC%2C%20security%2C%20builds%2C%20migration&source=https%3A%2F%2Fgithub.com%2FYawLabs%2Felectron-mcp)
 
-One click adds this to your local Yaw MCP config so it's available in every Yaw Terminal session. Tested with Yaw MCP 1.1.13 or newer. Or install manually below.
+One click adds this to your local Yaw MCP config so it's available in every Yaw Terminal session. Tested with Yaw MCP 1.1.18 or newer. Or install manually below.
 
 [![npm version](https://img.shields.io/npm/v/@yawlabs/electron-mcp)](https://www.npmjs.com/package/@yawlabs/electron-mcp)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](https://opensource.org/licenses/MIT)
@@ -20,7 +20,7 @@ Other Electron MCP servers give your model a shell and hope. This one doesn't.
 
 - **IPC that isn't a security hole** — `electron_scaffold_ipc_channel` generates main handler + typed preload bridge + contextBridge exposure + renderer usage in one call. No `nodeIntegration: true`, no direct `ipcRenderer` on `window`.
 - **The official security recommendations, enforced** — `electron_audit_security` checks your `BrowserWindow` config, preload scripts, and CSP against 19 of the 20 items from [electronjs.org/docs/latest/tutorial/security](https://www.electronjs.org/docs/latest/tutorial/security) that can be verified from static inputs. (The 20th, session permission handling, needs runtime context and is flagged in the report footer.) Not a vibe check.
-- **Version-aware migration** — `electron_migrate_version` knows the breaking changes from v28 through v41 and tells you exactly what will break when you bump. `electron_check_deprecated_apis` scans your code for APIs that were removed.
+- **Version-aware migration** — `electron_migrate_version` knows the breaking changes from v28 through v45 and tells you exactly what will break when you bump. `electron_check_deprecated_apis` scans your code for APIs that were removed.
 - **Build errors, explained** — `electron_diagnose_build_error` parses electron-builder/forge output and identifies root causes: Apple signing, Windows code signing, native module rebuilds, ASAR packaging, entitlements, path quoting.
 - **Modern production hardening** — `electron_configure_fuses` generates the `@electron/fuses` block for disabling unused runtime features (cookie encryption, Node CLI flags, legacy load behaviour). `electron_configure_csp` generates a CSP that actually works with your bundler and framework instead of blocking your own assets.
 - **Knowledge freshness is declared, not assumed** — every response includes a `_Knowledge last verified YYYY-MM-DD (Electron vN stable)_` footer. Call `electron_knowledge_version` to get the metadata directly. If your Electron is newer than the footer, the tool tells you.
@@ -75,7 +75,7 @@ That's it. Now ask your AI assistant:
 >
 > "Generate a CSP for my Vite + React renderer"
 >
-> "What breaks if I upgrade from Electron 32 to 41?"
+> "What breaks if I upgrade from Electron 32 to 45?"
 
 ## Alternate MCP clients
 
@@ -91,7 +91,7 @@ Use the same JSON block shown above in any of these.
 
 ## Runtime and sandbox
 
-The launcher prefers the [oam](https://oamjs.org) runtime when a current one (0.20.2 or newer) is installed, and falls back to the Node that is already running it. Nothing to configure; both serve the same server.
+The launcher prefers the [oam](https://oamjs.org) runtime when a current one (0.22.0 or newer) is installed, and falls back to the Node that is already running it. Nothing to configure; both serve the same server.
 
 **Opt-in sandbox.** With oam, the server can run under `--permission` with no grants at all: no filesystem, no child processes, no network, no environment. This server needs none of them (every tool computes over its arguments and returns markdown), so the sandbox costs no capability and turns anything the server merely happens not to use into a runtime refusal. Add an `env` block to whichever config block you used above (`npx` on macOS / Linux / WSL, `cmd /c npx` on Windows):
 
@@ -99,7 +99,7 @@ The launcher prefers the [oam](https://oamjs.org) runtime when a current one (0.
 "env": { "ELECTRON_MCP_SANDBOX": "1", "ELECTRON_MCP_RUNTIME": "oam" }
 ```
 
-The second variable is what makes the sandbox **required**: it needs a freshly spawned oam (0.20.2 or newer) to apply it, and with `ELECTRON_MCP_RUNTIME=oam` a missing or unusable oam is a startup error instead of an unsandboxed server. Under the default `ELECTRON_MCP_RUNTIME=auto` the launcher still serves in that case, **without** `--permission`, and prints a line on stderr saying so and how to fix it. Use `auto` when you want the sandbox where available; use `oam` when you want to be sure.
+The second variable is what makes the sandbox **required**: it needs a freshly spawned oam (0.22.0 or newer) to apply it, and with `ELECTRON_MCP_RUNTIME=oam` a missing or unusable oam is a startup error instead of an unsandboxed server. Under the default `ELECTRON_MCP_RUNTIME=auto` the launcher still serves in that case, **without** `--permission`, and prints a line on stderr saying so and how to fix it. Use `auto` when you want the sandbox where available; use `oam` when you want to be sure.
 
 How to tell it took: every path that serves without the sandbox after it was asked for prints an `electron-mcp:` line on stderr containing `runs WITHOUT --permission`, plus how to fix it (most MCP clients show server stderr in their logs). When the sandbox is applied there is no such line. To confirm from a shell:
 
@@ -162,7 +162,7 @@ Both values are case-insensitive and trimmed. A value the launcher does not reco
 Tools that depend on embedded Electron knowledge (breaking changes, deprecated APIs, security recommendations, anti-patterns, concept explanations) append a footer like:
 
 ```
-_Knowledge last verified 2026-04-13 (Electron v41 stable). For anything newer, check https://releases.electronjs.org._
+_Knowledge last verified 2026-11-29 (Electron v45 stable). For anything newer, check https://releases.electronjs.org._
 ```
 
 Call `electron_knowledge_version` to get the metadata directly. When a new Electron major releases, [KNOWLEDGE.md](./KNOWLEDGE.md) documents the update process.
@@ -207,8 +207,8 @@ Call `electron_knowledge_version` to get the metadata directly. When a new Elect
 ### Plan an Electron major bump
 
 ```
-> "We're on Electron 32. What breaks if we jump to 41?"
-→ electron_migrate_version({ from: 32, to: 41, sourceCode: "..." })
+> "We're on Electron 32. What breaks if we jump to 45?"
+→ electron_migrate_version({ currentVersion: 32, targetVersion: 45 })
   # Returns breaking changes across each major (33, 34, 35, ...),
   # deprecated APIs found in your code,
   # platform support changes,

@@ -48,7 +48,7 @@ export const securityTools = [
         .string()
         .max(20)
         .optional()
-        .describe("Electron major version if not in package.json (e.g. '41')"),
+        .describe("Electron major version if not in package.json (e.g. '45')"),
     }),
     handler: async (input: {
       browserWindowConfig?: string;

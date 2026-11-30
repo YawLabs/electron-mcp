@@ -883,7 +883,7 @@ app.on("activate", () => {
       electronVersion: z
         .string()
         .optional()
-        .describe("Target Electron version for version-specific guidance (e.g. '28', '33', '41'). Defaults to latest."),
+        .describe("Target Electron version for version-specific guidance (e.g. '28', '33', '45'). Defaults to latest."),
     }),
     handler: async (input: { topic: string; electronVersion?: string }) => {
       // Default to the embedded knowledge's stable version; guard against NaN
@@ -1019,7 +1019,7 @@ ${ver >= 20 ? "With sandbox enabled (default since Electron 20):" : "With sandbo
 - \`ipcRenderer\` -- communicate with main process
 - \`webFrame\` -- control rendering
 - \`webUtils\` -- file path utilities
-- Basic Node.js: \`Buffer\`, \`process\` (limited), \`clearImmediate\`, \`setImmediate\`, \`timers\`
+${ver >= 45 ? "- `process` (limited) and `global`. Since Electron 45 there is no `Buffer`, `setImmediate`, `clearImmediate` or `events` / `timers` / `url` shim -- use `Uint8Array` / `TextEncoder`, `setTimeout` / `queueMicrotask`, `EventTarget` and `URL`, or bundle a polyfill" : "- Basic Node.js: `Buffer`, `process` (limited), `clearImmediate`, `setImmediate`, `timers` (all but `process` removed in Electron 45)"}
 
 **NOT available** (with sandbox): \`require\`, \`fs\`, \`path\`, \`child_process\`, or any other Node.js module.
 
@@ -1129,7 +1129,7 @@ The sandbox restricts the preload script to a limited set of APIs. It prevents p
 - \`webFrame\` -- control rendering
 - \`webUtils\` -- file utilities
 - \`process\` -- limited (versions, platform, env subset)
-- \`Buffer\`, timers
+${ver >= 45 ? "- No `Buffer`, `setImmediate` / `clearImmediate` or `events` / `timers` / `url` shims since Electron 45 -- use Web APIs (`Uint8Array`, `TextEncoder`, `setTimeout`, `EventTarget`, `URL`) or bundle a polyfill" : "- `Buffer`, timers (removed in Electron 45)"}
 
 ## How to work with it
 

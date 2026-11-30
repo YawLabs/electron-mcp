@@ -91,7 +91,7 @@ describe("integration: stdio MCP server", () => {
       });
       const content = res.content as Array<{ type: string; text: string }>;
       assert.ok(content[0].text.includes("Knowledge last verified"), "footer must be appended");
-      assert.ok(content[0].text.includes("2026-04-13"), "footer must include the verification date");
+      assert.ok(content[0].text.includes("2026-11-29"), "footer must include the verification date");
     } finally {
       await close();
     }

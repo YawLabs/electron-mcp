@@ -605,6 +605,20 @@ describe("electron_explain_process_model", () => {
       assert.ok(result.length > 200, `${topic} explanation too short (got ${result.length} chars)`);
     }
   });
+
+  it("does not list Buffer or setImmediate as sandboxed-preload globals from Electron 45", async () => {
+    // Electron 45 removed Buffer, setImmediate, clearImmediate and the
+    // events / timers / url shims from sandboxed preloads.
+    for (const topic of ["preload-scripts", "sandbox"]) {
+      const current = await tool({ topic });
+      assert.match(current, /[Ss]ince Electron 45/, `${topic} at the default version must say they are gone`);
+      assert.doesNotMatch(current, /Basic Node\.js: `Buffer`/, topic);
+      assert.doesNotMatch(current, /^- `Buffer`, timers$/m, topic);
+      const older = await tool({ topic, electronVersion: "44" });
+      assert.match(older, /`Buffer`/, `${topic} on v44 still has Buffer`);
+      assert.match(older, /removed in Electron 45/, topic);
+    }
+  });
 });
 
 describe("electron_audit_security", () => {
@@ -664,16 +678,16 @@ const debug = { contextBridge, ipcRenderer };`,
     assert.strictEqual(statusOf(oldVersion, 13), "WARN", `v20 should WARN, got:\n${oldVersion}`);
 
     const currentVersion = await tool({
-      packageJson: `{ "devDependencies": { "electron": "^41.0.0" } }`,
+      packageJson: `{ "devDependencies": { "electron": "^45.0.0" } }`,
     });
-    assert.strictEqual(statusOf(currentVersion, 13), "PASS", `v41 should PASS, got:\n${currentVersion}`);
+    assert.strictEqual(statusOf(currentVersion, 13), "PASS", `v45 should PASS, got:\n${currentVersion}`);
   });
 
   it("falls back to stable when electronVersion is unparseable", async () => {
     // Regression: parseInt("abc") is NaN, and NaN < SUPPORTED_MIN is false, so
     // the check silently passed with "Electron NaN is within the supported range".
     const result = await tool({
-      packageJson: `{ "devDependencies": { "electron": "^41.0.0" } }`,
+      packageJson: `{ "devDependencies": { "electron": "^45.0.0" } }`,
       electronVersion: "not a number",
     });
     assert.ok(!/NaN/.test(result), `must never emit NaN in the audit; got:\n${result}`);
@@ -1690,8 +1704,8 @@ describe("electron_scaffold_project", () => {
 describe("electron_migrate_version", () => {
   const tool = byName("electron_migrate_version");
 
-  it("lists breaking changes for 28 to 41", async () => {
-    const result = await tool({ currentVersion: 28, targetVersion: 41 });
+  it("lists breaking changes for 28 to 45", async () => {
+    const result = await tool({ currentVersion: 28, targetVersion: 45 });
     assert.ok(result.includes("Migration"));
     assert.ok(result.includes("Breaking Changes"));
     assert.ok(result.includes("Summary"));
@@ -1700,6 +1714,24 @@ describe("electron_migrate_version", () => {
   it("rejects invalid ranges where target <= current", async () => {
     const result = await tool({ currentVersion: 30, targetVersion: 28 });
     assert.ok(result.includes("higher"));
+  });
+
+  it("covers Electron 42 through 45 from the official breaking-changes list", async () => {
+    const result = await tool({ currentVersion: 41, targetVersion: 45 });
+    for (const v of [42, 43, 44, 45])
+      assert.ok(result.includes(`## v${v} Breaking Changes`), `v${v} missing:\n${result}`);
+    assert.match(result, /\[HIGH\] The clipboard module is removed from renderer processes/);
+    assert.match(result, /\[HIGH\] Sandboxed preload scripts lose .*Buffer/);
+    assert.match(result, /display-capture/);
+    assert.match(result, /macOS 12 \(Monterey\) support dropped in v44 -- minimum is now macOS 13 \(Ventura\)/);
+    assert.match(result, /ia32/);
+    assert.match(result, /`clipboard \(renderer process\)` \| Removed in v44/);
+  });
+
+  it("accepts v45 as a target and rejects v46", async () => {
+    const schema = schemaOf("electron_migrate_version");
+    assert.equal(schema.safeParse({ currentVersion: 44, targetVersion: 45 }).success, true);
+    assert.equal(schema.safeParse({ currentVersion: 44, targetVersion: 46 }).success, false);
   });
 
   it("surfaces macOS platform drops when crossing v33", async () => {
@@ -1728,6 +1760,32 @@ describe("electron_check_deprecated_apis", () => {
     });
     assert.ok(result.includes("REMOVED"));
     assert.ok(result.includes("MessagePort") || result.includes("MessageChannel"));
+  });
+
+  it("flags the clipboard format helpers removed in v44", async () => {
+    const result = await tool({ code: "const html = clipboard.readHTML();", electronVersion: 45 });
+    assert.match(result, /clipboard format helpers/);
+    assert.match(result, /REMOVED in v44/);
+    assert.match(result, /ClipboardItem/);
+  });
+
+  it("flags the synchronous safeStorage methods from v45 only", async () => {
+    const code = "const enc = safeStorage.encryptString(secret);";
+    const v45 = await tool({ code, electronVersion: 45 });
+    assert.match(v45, /safeStorage synchronous methods/);
+    assert.match(v45, /Deprecated since v45/);
+    const v44 = await tool({ code, electronVersion: 44 });
+    assert.ok(v44.includes("CLEAN"), `v44 is on the supported API; got:\n${v44}`);
+  });
+
+  it("flags the array-only hslShift form of createFromNamedImage but not the options form", async () => {
+    const old = await tool({ code: "nativeImage.createFromNamedImage(name, [0, 1, -1]);", electronVersion: 42 });
+    assert.match(old, /createFromNamedImage/);
+    const modern = await tool({
+      code: "nativeImage.createFromNamedImage(name, { hslShift: [0, 1, -1] });",
+      electronVersion: 45,
+    });
+    assert.ok(modern.includes("CLEAN"), `options form must not be flagged; got:\n${modern}`);
   });
 
   it("returns CLEAN for modern code", async () => {
@@ -1984,15 +2042,15 @@ describe("electron_knowledge_version", () => {
   it("returns the embedded knowledge metadata", async () => {
     const result = await tool({});
     assert.ok(result.includes("Last verified"));
-    assert.ok(result.includes("2026-04-13"), "lastVerified must match KNOWLEDGE_VERSION");
-    assert.ok(result.includes("v41"), "electronStable must match");
+    assert.ok(result.includes("2026-11-29"), "lastVerified must match KNOWLEDGE_VERSION");
+    assert.ok(result.includes("v45"), "electronStable must match");
     assert.ok(result.includes("electronjs.org"), "must include official source URL");
   });
 
-  it("advertises the narrowed supported range (v28 - v41)", async () => {
+  it("advertises the narrowed supported range (v28 - v45)", async () => {
     const result = await tool({});
     assert.ok(
-      /v28\s*[--]\s*v41/.test(result),
+      /v28\s*[--]\s*v45/.test(result),
       `supported range must cover exactly what breakingChanges covers; got:\n${result}`,
     );
   });

@@ -72,7 +72,7 @@ Never assign to \`window\` directly in the preload. Always use \`contextBridge.e
 The sandbox restricts what the preload script can access:
 
 ## Sandboxed (default)
-Available: contextBridge, ipcRenderer, webFrame, webUtils, Buffer, timers, limited process
+Available: contextBridge, ipcRenderer, webFrame, webUtils, limited process (Buffer, setImmediate / clearImmediate and the events / timers / url shims were removed in Electron 45 -- use Uint8Array / TextEncoder, setTimeout / queueMicrotask, EventTarget and URL, or bundle a polyfill)
 NOT available: require(), fs, path, child_process, __dirname, __filename
 
 ## Unsandboxed (sandbox: false)

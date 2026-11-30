@@ -7,9 +7,9 @@
  * embedded data and bump these fields.
  */
 export const KNOWLEDGE_VERSION = {
-  lastVerified: "2026-04-13",
-  electronStable: 41,
-  supportedRange: { min: 28, max: 41 },
+  lastVerified: "2026-11-29",
+  electronStable: 45,
+  supportedRange: { min: 28, max: 45 },
   sources: {
     breakingChanges: "https://www.electronjs.org/docs/latest/breaking-changes",
     security: "https://www.electronjs.org/docs/latest/tutorial/security",

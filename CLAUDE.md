@@ -14,7 +14,7 @@ Electron.js MCP server — IPC scaffolding, security auditing, build diagnostics
 - `src/tools/ipc.ts` — IPC & process architecture tools (5 tools): scaffold channels, generate preload bridges, audit IPC security, window manager, process model explanation.
 - `src/tools/security.ts` — Security tools (4 tools): comprehensive audit, fuses config, CSP generation, security linting.
 - `src/tools/build.ts` — Build & distribution tools (4 tools): error diagnosis, auto-update config, deep linking, project scaffolding.
-- `src/tools/migration.ts` — Migration tools (2 tools): version migration checklist, deprecated API scanner. Contains embedded breaking changes database for Electron v28-v41.
+- `src/tools/migration.ts` — Migration tools (2 tools): version migration checklist, deprecated API scanner. Contains embedded breaking changes database for Electron v28-v45.
 - `src/tools/performance.ts` — Performance tool (1 tool): detects 7 official anti-patterns.
 - `src/tools/reference.ts` — Reference tool (1 tool): authoritative concept explainer with 8 topics.
 - `src/tools/knowledge.ts` — Knowledge metadata tool (1 tool): `electron_knowledge_version` reports the embedded-knowledge vintage and supported version range.
