@@ -143,3 +143,38 @@ describe("release.sh mcp-publisher pin", () => {
     cases.forEach(([label, , want], i) => assert.equal(got[i], want, label));
   });
 });
+
+describe("release.sh registry token gate", () => {
+  // The token travels through the environment, so neither bash quoting nor a
+  // CR in the value can be lost on the way in.
+  function accepted(token: string): boolean {
+    const r = runBash(["registry_token_accepted"], 'registry_token_accepted "$TOK" && echo yes || echo no', {
+      env: { TOK: token },
+    });
+    assert.equal(r.status, 0, r.stderr);
+    return r.stdout.trim() === "yes";
+  }
+
+  it("accepts a real-shaped classic PAT", { skip: noBash }, () => {
+    assert.equal(accepted(`ghp_${"aB3".repeat(12)}`), true);
+  });
+
+  it("refuses a bare ghp_, a ghp_ token with a trailing CR, and a gho_ token", { skip: noBash }, () => {
+    const pat = `ghp_${"aB3".repeat(12)}`;
+    assert.equal(accepted("ghp_"), false, "bare ghp_");
+    assert.equal(accepted(`${pat}\r`), false, "trailing CR from a CRLF ~/.bash_profile line");
+    assert.equal(accepted(`gho_${"aB3".repeat(12)}`), false, "gho_ OAuth token");
+    assert.equal(accepted(`github_pat_${"aB3".repeat(12)}`), false, "fine-grained PAT");
+    assert.equal(accepted(""), false, "empty");
+  });
+
+  it("names a malformed ghp_ token as such, without printing it", { skip: noBash }, () => {
+    const pat = `ghp_${"aB3".repeat(12)}`;
+    const r = runBash(["registry_token_accepted", "resolve_registry_auth"], "resolve_registry_auth", {
+      env: { MCP_REGISTRY_TOKEN: `${pat}\r` },
+    });
+    assert.equal(r.status, 1);
+    assert.match(r.stderr, /starts with ghp_ but is not a whole classic PAT/);
+    assert.ok(!r.stderr.includes(pat), "the token was printed");
+  });
+});
