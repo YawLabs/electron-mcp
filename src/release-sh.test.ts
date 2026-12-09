@@ -6,9 +6,10 @@
  */
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { readFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { dirname, resolve } from "node:path";
-import { describe, it } from "node:test";
+import { after, describe, it } from "node:test";
 import { fileURLToPath } from "node:url";
 
 // One level below the repo root in both layouts (src/ and the compiled dist/).
@@ -176,5 +177,116 @@ describe("release.sh registry token gate", () => {
     assert.equal(r.status, 1);
     assert.match(r.stderr, /starts with ghp_ but is not a whole classic PAT/);
     assert.ok(!r.stderr.includes(pat), "the token was printed");
+  });
+});
+
+describe("release.sh resume after the push", () => {
+  it("a resume whose tag is already on origin at HEAD needs only origin/main to contain HEAD, and skips the push", () => {
+    // origin/main moving past the release commit made a strict "HEAD contains
+    // origin/main" check fail, and pulling moved HEAD off the tag, so the
+    // resume could not run at all.
+    const fn = shellFunction("assert_up_to_date_with_origin");
+    assert.match(
+      fn,
+      /if release_tag_pushed_at_head; then\n {4}if ! git merge-base --is-ancestor HEAD origin\/main; then/,
+    );
+    assert.ok(fn.indexOf("release_tag_pushed_at_head") < fn.indexOf("git merge-base --is-ancestor origin/main HEAD"));
+    // Checked in pre-flight, before anything is written, and again in step 4.
+    const preflight = releaseSh.indexOf("\nassert_up_to_date_with_origin\n");
+    assert.ok(preflight > releaseSh.indexOf("assert_up_to_date_with_origin() {"), "called before it is defined");
+    assert.ok(preflight < releaseSh.indexOf('step 1 "Lint"'), "not checked in pre-flight");
+    const step4 = releaseSh.indexOf('step 4 "Commit, tag, and push"');
+    const recheck = releaseSh.indexOf("\nassert_up_to_date_with_origin\n", step4);
+    assert.ok(
+      recheck > step4 && recheck < releaseSh.indexOf('git commit -m "v${VERSION}"'),
+      "step 4 does not re-check",
+    );
+    // The push is skipped exactly when the tag and its commit are on origin.
+    assert.match(
+      releaseSh,
+      /\nif release_tag_pushed_at_head && git merge-base --is-ancestor HEAD origin\/main; then\n {2}info "[^"]*nothing to push"\nelse\n {2}git push origin main\n {2}git push origin "v\$\{VERSION\}"\n/,
+    );
+  });
+
+  describe("against a real origin", { skip: noBash }, () => {
+    const dir = mkdtempSync(resolve(tmpdir(), "electron-mcp-resume-"));
+    after(() => rmSync(dir, { recursive: true, force: true }));
+    // A bare origin and a clone on main with one commit; each test adds to it.
+    const setup = [
+      "set -e",
+      'g() { git -c user.name=t -c user.email=t@example.invalid -c commit.gpgsign=false -c tag.gpgsign=false "$@"; }',
+      "git init -q --bare -b main origin.git",
+      "git clone -q origin.git work 2>/dev/null",
+      "cd work",
+      "git checkout -q -b main 2>/dev/null || true",
+      "g commit -q --allow-empty -m base",
+      "git push -q origin main",
+      "VERSION=1.2.3",
+    ].join("\n");
+    let n = 0;
+    function scenario(body: string) {
+      const sub = resolve(dir, String(n++));
+      const r = runBash(
+        ["release_tag_pushed_at_head", "assert_up_to_date_with_origin"],
+        `mkdir -p '${sub.replace(/\\/g, "/")}' && cd '${sub.replace(/\\/g, "/")}'\n${setup}\nset +e\n${body}`,
+      );
+      return r;
+    }
+    // Release commit tagged and pushed; then someone else moved origin/main on.
+    const released = [
+      "g commit -q --allow-empty -m v1.2.3",
+      "g tag -a v1.2.3 -m v1.2.3",
+      "git push -q origin main v1.2.3",
+      "git clone -q ../origin.git ../other 2>/dev/null",
+      "(cd ../other && g commit -q --allow-empty -m later && git push -q origin main)",
+    ].join("\n");
+
+    it("passes, and reports the tag pushed at HEAD, when origin/main moved past the pushed release commit", () => {
+      const r = scenario(
+        `${released}\nassert_up_to_date_with_origin && echo CHECK-OK\nrelease_tag_pushed_at_head && echo PUSHED`,
+      );
+      assert.match(r.stdout, /CHECK-OK/, r.stderr);
+      assert.match(r.stdout, /PUSHED/);
+    });
+
+    it("still fails a fresh run whose HEAD is behind origin/main", () => {
+      const r = scenario(
+        [
+          "git clone -q ../origin.git ../other 2>/dev/null",
+          "(cd ../other && g commit -q --allow-empty -m later && git push -q origin main)",
+          "assert_up_to_date_with_origin && echo CHECK-OK",
+        ].join("\n"),
+      );
+      assert.doesNotMatch(r.stdout, /CHECK-OK/);
+      assert.match(r.stderr, /HEAD does not contain origin\/main/);
+    });
+
+    it("does not count a tag that is only local, or one that is not at HEAD", () => {
+      const r = scenario(
+        [
+          "g commit -q --allow-empty -m v1.2.3",
+          "g tag -a v1.2.3 -m v1.2.3",
+          "release_tag_pushed_at_head && echo LOCAL-ONLY",
+          "git push -q origin main v1.2.3",
+          "release_tag_pushed_at_head && echo AT-HEAD",
+          "g commit -q --allow-empty -m after",
+          "release_tag_pushed_at_head && echo OFF-HEAD",
+        ].join("\n"),
+      );
+      assert.equal(r.stdout.trim(), "AT-HEAD", r.stderr);
+    });
+
+    it("fails a resume whose pushed tag names a commit origin/main does not contain", () => {
+      const r = scenario(
+        [
+          "g commit -q --allow-empty -m v1.2.3",
+          "g tag -a v1.2.3 -m v1.2.3",
+          "git push -q origin v1.2.3",
+          "assert_up_to_date_with_origin && echo CHECK-OK",
+        ].join("\n"),
+      );
+      assert.doesNotMatch(r.stdout, /CHECK-OK/);
+      assert.match(r.stderr, /the release commit never landed on main/);
+    });
   });
 });
