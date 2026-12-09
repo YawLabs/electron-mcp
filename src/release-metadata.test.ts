@@ -90,6 +90,33 @@ describe("release metadata", () => {
 describe("release.sh MCP Registry calls", () => {
   const releaseSh = readFileSync(resolve(repoRoot, "release.sh"), "utf-8");
 
+  it("the MCP Registry token must be a classic PAT, checked in pre-flight and again at step 7", () => {
+    // aws-mcp v2.7.6: `gh auth token` gave a gho_ token, the registry answered
+    // 401 "This type of token is not accepted" -- after npm and the GitHub
+    // release. The interactive device-flow login cannot publish an org
+    // namespace (403), so a classic PAT in MCP_REGISTRY_TOKEN is the one
+    // supported route.
+    // Not guarded by IS_CI: step 7 has no CI-only login, so CI mode needs the
+    // pre-flight stop as much as a workstation does.
+    const preflight = releaseSh.indexOf("if [ -f server.json ]; then\n  resolve_registry_auth\n");
+    assert.ok(preflight >= 0, "pre-flight no longer resolves the registry credential");
+    assert.ok(releaseSh.indexOf("resolve_registry_auth() {") < preflight, "called before it is defined");
+    assert.ok(preflight < releaseSh.indexOf('step 1 "Lint"'), "resolved after step 1");
+    assert.match(releaseSh, /if ! registry_token_accepted "\$MCP_REGISTRY_LOGIN_TOKEN"; then/);
+    assert.match(releaseSh, /^ {4}ghp_\*\) return 0 ;;$/m);
+    // Re-resolved at step 7 (house rule: re-read at each step boundary).
+    const step7 = releaseSh.indexOf('step 7 "Publish to MCP Registry"');
+    assert.ok(releaseSh.indexOf("\n  resolve_registry_auth\n", step7) > step7, "step 7 does not re-resolve");
+    // No gh-token fallback: it yields a refused credential.
+    assert.doesNotMatch(releaseSh, /=\$\(gh auth token/);
+    assert.doesNotMatch(releaseSh, /MCP_REGISTRY_TOKEN:=/);
+    assert.doesNotMatch(releaseSh, /^\s*MCP_REGISTRY_TOKEN=/m);
+    // Every login, first and on retry, uses the checked token.
+    const logins = [...releaseSh.matchAll(/"\$MP" login github[^\n]*/g)].map((m) => m[0]);
+    assert.equal(logins.length, 2);
+    for (const login of logins) assert.match(login, /login github -token "\$MCP_REGISTRY_LOGIN_TOKEN"/);
+  });
+
   // mcp-publisher waits for the registry's answer with no limit of its own, so
   // release.sh runs each call to it -- every login and every publish attempt --
   // through mcp_bounded, its time limit. A call added or edited without it
