@@ -96,8 +96,6 @@ describe("release.sh MCP Registry calls", () => {
     // release. The interactive device-flow login cannot publish an org
     // namespace (403), so a classic PAT in MCP_REGISTRY_TOKEN is the one
     // supported route.
-    // Not guarded by IS_CI: step 7 has no CI-only login, so CI mode needs the
-    // pre-flight stop as much as a workstation does.
     const preflight = releaseSh.indexOf("if [ -f server.json ]; then\n  resolve_registry_auth\n");
     assert.ok(preflight >= 0, "pre-flight no longer resolves the registry credential");
     assert.ok(releaseSh.indexOf("resolve_registry_auth() {") < preflight, "called before it is defined");
@@ -146,8 +144,8 @@ describe("release.sh MCP Registry calls", () => {
   // token: mcp_login_fail says so, where a bare fail would blame the token.
   it("fails a first login through mcp_login_fail", () => {
     assert.match(releaseSh, /^mcp_login_fail\(\) \{$/m);
-    assert.match(releaseSh, /mcp_login_fail "mcp-publisher (OIDC )?login failed/);
-    assert.doesNotMatch(releaseSh, /\bfail "mcp-publisher (OIDC )?login failed/);
+    assert.match(releaseSh, /mcp_login_fail "mcp-publisher login failed/);
+    assert.doesNotMatch(releaseSh, /\bfail "mcp-publisher login failed/);
     // The registry decides the namespace grant at login but refuses only at
     // publish, so a login failure that names a token scope blames something
     // that cannot cause it.
@@ -162,6 +160,12 @@ describe("release.sh MCP Registry calls", () => {
     assert.ok(releaseSh.includes('error sending request: [A-Z][a-z]+ "[^"]*": ('), "anchored proxy pattern");
     assert.match(releaseSh, /MCP_REFUSED_NAMESPACE=true; fi\n\s*rm -f "\$MCP_PUBLISH_LOG"/);
     assert.ok(releaseSh.includes("A 403 on publish is the registry refusing the io.github.YawLabs namespace"));
+  });
+
+  // The workstation is the only publisher: there is no workflow to hand off
+  // to, so a CI-mode branch is dead code that can only mislead a reader.
+  it("has no CI-mode or workflow hand-off path", () => {
+    assert.doesNotMatch(releaseSh, /\bIS_CI\b|GITHUB_REF_NAME|release\.yml|--provenance|gh run (watch|list)/);
   });
 
   // The first mcp_bounded call sets the limit up; a flag inherited from the

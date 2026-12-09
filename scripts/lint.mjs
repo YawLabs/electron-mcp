@@ -29,11 +29,9 @@
  * install below passes `--force` for that reason and `--no-save` so the
  * workaround never leaks into package.json.
  *
- * Why it matters here specifically: .github holds only CODEOWNERS -- there is
- * no workflow of any kind, and GitHub Actions is disabled on this repo -- so
- * there is no runner to arbitrate formatting later. (release.sh has CI-mode
- * branches keyed on .github/workflows/release.yml, but no such workflow
- * exists.) Whatever this script reports is the ONLY lint signal that exists
+ * Why it matters here specifically: release.sh, run from the workstation, is
+ * the whole release path, so there is no runner to arbitrate formatting
+ * later. Whatever this script reports is the ONLY lint signal that exists
  * before `release.sh` publishes to npm.
  *
  * Escape hatches, in case the platform assumption ages badly:

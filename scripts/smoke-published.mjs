@@ -1,6 +1,6 @@
 // Thick smoke against the published tarball.
 //
-// Goes beyond the release.yml smoke (which only checks `--version`):
+// Goes beyond release.sh's step 8 smoke (which only checks `--version`):
 // connects to the MCP server over stdio, handshakes, lists tools, and
 // calls representative tools end to end. If a tool file was dropped by
 // esbuild or the SDK contract broke at the wire level, this catches it.
@@ -80,9 +80,8 @@ if (!installDir) {
 
 // Spawn the published entry directly. Going through `npx` would also
 // exercise the bin shim, but Windows cmd-shim resolution is fragile in
-// some shells (Git Bash here); the release.yml CI smoke already covers
-// the npx path on Linux. Invoking `node <entry>` keeps this script
-// portable.
+// some shells (Git Bash here); release.sh's step 8 smoke already covers
+// the npx path. Invoking `node <entry>` keeps this script portable.
 const entry = join(installDir, "node_modules", "@yawlabs", "electron-mcp", "dist", "index.js");
 const transport = new StdioClientTransport({ command: process.execPath, args: [entry] });
 const client = new Client({ name: "smoke", version: "0.0.0" }, { capabilities: {} });
