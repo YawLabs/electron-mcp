@@ -6,6 +6,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+### Security
+- **The MCP Registry token no longer shows in the process list.** `release.sh` hands it to `mcp-publisher login github` in the `MCP_GITHUB_TOKEN` environment variable instead of `-token`, on the first login and on every retry refresh.
+
 ## [1.8.0] — 2026-11-29
 
 ### Added

@@ -112,10 +112,24 @@ describe("release.sh MCP Registry calls", () => {
     assert.doesNotMatch(releaseSh, /=\$\(gh auth token/);
     assert.doesNotMatch(releaseSh, /MCP_REGISTRY_TOKEN:=/);
     assert.doesNotMatch(releaseSh, /^\s*MCP_REGISTRY_TOKEN=/m);
-    // Every login, first and on retry, uses the checked token.
-    const logins = [...releaseSh.matchAll(/"\$MP" login github[^\n]*/g)].map((m) => m[0]);
+    // Every login, first and on retry, uses the checked token -- handed over in
+    // MCP_GITHUB_TOKEN (mcp-publisher reads it when -token is empty), never on
+    // the command line, where it would show in the process list.
+    const logins = [...releaseSh.matchAll(/^[^\n]*"\$MP" login github[^\n]*/gm)].map((m) => m[0]);
     assert.equal(logins.length, 2);
-    for (const login of logins) assert.match(login, /login github -token "\$MCP_REGISTRY_LOGIN_TOKEN"/);
+    for (const login of logins) {
+      assert.match(
+        login,
+        /^\s*MCP_GITHUB_TOKEN="\$MCP_REGISTRY_LOGIN_TOKEN" mcp_bounded "\$MP" login github >\/dev\/null \\$/,
+      );
+      assert.doesNotMatch(login, /-token/);
+    }
+    // No executable line or operator hint passes -token (comments may name the flag).
+    const code = releaseSh.split("\n").filter((line) => !line.trimStart().startsWith("#"));
+    assert.deepEqual(
+      code.filter((line) => /login github[^\n]*-token/.test(line)),
+      [],
+    );
   });
 
   // mcp-publisher waits for the registry's answer with no limit of its own, so
