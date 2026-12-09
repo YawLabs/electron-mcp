@@ -395,7 +395,7 @@ fi
 # Sets MCP_REGISTRY_LOGIN_TOKEN; MCP_REGISTRY_TOKEN itself is never rewritten.
 resolve_registry_auth() {
   MCP_REGISTRY_LOGIN_TOKEN="${MCP_REGISTRY_TOKEN:-}"
-  local routes="Publishing io.github.YawLabs/* needs 'mcp-publisher login github --token <classic PAT with the read:org scope>': set MCP_REGISTRY_TOKEN to a classic personal access token (ghp_) with read:org, owned by a YawLabs org Owner. The interactive 'mcp-publisher login github' cannot read org roles, and a gho_ token from 'gh auth token' is refused."
+  local routes="Publishing io.github.YawLabs/* needs a classic personal access token (ghp_) with read:org, owned by a YawLabs org Owner, in MCP_REGISTRY_TOKEN (this script hands it to 'mcp-publisher login github' as MCP_GITHUB_TOKEN). The interactive 'mcp-publisher login github' cannot read org roles, and a gho_ token from 'gh auth token' is refused."
   if [ -z "$MCP_REGISTRY_LOGIN_TOKEN" ]; then
     fail "MCP_REGISTRY_TOKEN is unset. ${routes}"
   fi
@@ -917,24 +917,31 @@ else
       ;;
   esac
 
-  # The one auth path: a GitHub PAT via `login github -token <PAT>`. At login
-  # the registry reads the org roles this token can see, and grants
+  # The one auth path: a GitHub PAT handed to `login github` in
+  # MCP_GITHUB_TOKEN. At login the registry reads the org roles this token can see, and grants
   # io.github.YawLabs/* only to a YawLabs org Owner (read:org lets it read
   # them; so do repo, user, write:org and admin:org). It enforces the grant
   # only at publish: a token that cannot read the roles still logs in, and the
   # publish gets a 403.
   #
-  # mcp-publisher also reads MCP_GITHUB_TOKEN when -token is empty
-  # (its github-at.go, v1.3.6 through v1.8.23), but this script
-  # always passes -token with the checked token, so an MCP_GITHUB_TOKEN left
-  # in the environment never decides which credential logs in.
+  # The token goes in through MCP_GITHUB_TOKEN, scoped to each login command,
+  # not on the command line: `login github --help` (v1.8.23) lists only -token
+  # and -registry, but cmd/publisher/auth/github-at.go (v1.3.6 onward, still
+  # the pinned v1.8.23) reads os.Getenv("MCP_GITHUB_TOKEN") when -token is
+  # empty and then skips the interactive device flow. An earlier revision
+  # passed -token, which put the PAT in the process list for the second the
+  # login ran; a bump of MCP_PUBLISHER_VERSION must re-check that read. The
+  # prefix assignment always carries the checked token, so an MCP_GITHUB_TOKEN
+  # left in the environment still never decides which credential logs in. It
+  # reaches mcp-publisher through mcp_bounded (a function): bash exports it to
+  # the commands the function runs, and -- not in POSIX mode -- drops it after.
   #
   # MCP_REGISTRY_TOKEN is checked again here, at the step boundary, by the
   # same resolve_registry_auth pre-flight ran: a classic PAT (ghp_) or a stop.
   # The token is never echoed or logged here (the login's stdout goes to
   # /dev/null).
   resolve_registry_auth
-  mcp_bounded "$MP" login github -token "$MCP_REGISTRY_LOGIN_TOKEN" >/dev/null \
+  MCP_GITHUB_TOKEN="$MCP_REGISTRY_LOGIN_TOKEN" mcp_bounded "$MP" login github >/dev/null \
     || mcp_login_fail "mcp-publisher login failed -- its output is above. A 401 there is the registry refusing the token exchange: MCP_REGISTRY_TOKEN is invalid, expired or revoked, though the registry answers 401 when GitHub's own API fails too. A 429, a 5xx or a connection error is the registry or the network. npm + GitHub release succeeded: retry the step (re-run the script) once the cause is fixed."
   # Up to four attempts, 30 s, 60 s, then 90 s apart, and ONLY for the
   # shape waiting cures. The npm gate above reads npm from THIS machine's
@@ -1048,7 +1055,7 @@ else
     # before its 504 arrives, so the waits plus four slow attempts can outlast
     # the token the login above issued -- and an expired token is a 401 that
     # fails the step.
-    mcp_bounded "$MP" login github -token "$MCP_REGISTRY_LOGIN_TOKEN" >/dev/null \
+    MCP_GITHUB_TOKEN="$MCP_REGISTRY_LOGIN_TOKEN" mcp_bounded "$MP" login github >/dev/null \
       || warn "mcp-publisher login refresh failed -- the next attempt may be refused as unauthorized"
     MCP_ATTEMPT=$((MCP_ATTEMPT + 1))
   done
