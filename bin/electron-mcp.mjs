@@ -411,6 +411,40 @@ function sandboxFlags(setting) {
 }
 
 /**
+ * NODE_OPTIONS split the way oam splits it (crates/oam_cli split_node_options):
+ * on whitespace, with single and double quotes grouping. Each token keeps its
+ * `raw` text, quotes included, so the kept ones can be joined back unchanged,
+ * and its unquoted `bare` text, which is what the flag tests look at. A plain
+ * whitespace split would cut `--allow-fs-read="C:\Program Files\x"` in two and
+ * leave a dangling `Files\x"` with an unbalanced quote behind.
+ */
+function splitNodeOptions(value) {
+  const tokens = [];
+  let raw = "";
+  let bare = "";
+  let quote = null;
+  for (const ch of `${value}`) {
+    if (quote) {
+      raw += ch;
+      if (ch === quote) quote = null;
+      else bare += ch;
+    } else if (ch === '"' || ch === "'") {
+      quote = ch;
+      raw += ch;
+    } else if (/\s/.test(ch)) {
+      if (raw) tokens.push({ raw, bare });
+      raw = "";
+      bare = "";
+    } else {
+      raw += ch;
+      bare += ch;
+    }
+  }
+  if (raw) tokens.push({ raw, bare });
+  return tokens;
+}
+
+/**
  * NODE_OPTIONS with every `--permission` / `--allow-*` token removed, or
  * undefined when nothing is left. oam appends a `--permission` host's
  * permission flags to a child's NODE_OPTIONS (see THE `--permission` SANDBOX),
@@ -420,15 +454,15 @@ function sandboxFlags(setting) {
  * on oam 0.25.0: `NODE_OPTIONS="--permission --allow-fs-read=*" oam --permission`
  * reads the filesystem, and since 0.19.1 repeated grants accumulate, so an
  * inherited `--allow-fs-read=` widens an argv grant instead of being replaced
- * by it. Space-separated tokens, as oam and Node write them.
+ * by it. Tokens are split as oam splits them (splitNodeOptions).
  *
  * Pure on purpose, like runtimePlan.
  */
 function stripPermissionFlags(nodeOptions) {
   if (nodeOptions === undefined) return undefined;
-  const kept = `${nodeOptions}`
-    .split(/\s+/)
-    .filter((token) => token !== "" && token !== "--permission" && !token.startsWith("--allow-"));
+  const kept = splitNodeOptions(nodeOptions)
+    .filter(({ bare }) => bare !== "--permission" && !bare.startsWith("--allow-"))
+    .map(({ raw }) => raw);
   return kept.length > 0 ? kept.join(" ") : undefined;
 }
 
@@ -443,7 +477,7 @@ function stripPermissionFlags(nodeOptions) {
 function hostUnderPermission() {
   if (process.versions.oam === undefined) return false;
   if ((process.execArgv ?? []).includes("--permission")) return true;
-  return `${process.env.NODE_OPTIONS ?? ""}`.split(/\s+/).includes("--permission");
+  return splitNodeOptions(process.env.NODE_OPTIONS ?? "").some(({ bare }) => bare === "--permission");
 }
 
 /**
@@ -827,7 +861,7 @@ async function handOffToNode(reason, sandboxWhy) {
   const nodePermission = hostUnderPermission();
   if (nodePermission) {
     await errSync(
-      `electron-mcp: this oam ${process.versions.oam} process runs under --permission, so Node runs the server under --permission too (no grants).\n`,
+      `electron-mcp: this oam ${process.versions.oam} process runs under --permission, so Node runs the server under --permission too (no grants; needs Node 22.13 or newer).\n`,
     );
   } else {
     await noteSandboxNotApplied(sandboxWhy);

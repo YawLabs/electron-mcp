@@ -291,7 +291,7 @@ type LauncherRun = { stdout: string; stderr: string; code: number | null };
 
 describe("launcher stripPermissionFlags()", () => {
   const stripPermissionFlags = new Function(
-    `${extract([/function stripPermissionFlags\(nodeOptions\) \{[\s\S]*?\n\}/])}\nreturn stripPermissionFlags;`,
+    `${extract([/function splitNodeOptions\(value\) \{[\s\S]*?\n\}/, /function stripPermissionFlags\(nodeOptions\) \{[\s\S]*?\n\}/])}\nreturn stripPermissionFlags;`,
   )() as (value: string | undefined) => string | undefined;
 
   it("removes --permission and every --allow-* token, keeping the rest in order", () => {
@@ -300,6 +300,15 @@ describe("launcher stripPermissionFlags()", () => {
         "--max-old-space-size=4096 --permission --allow-env=PATH --allow-fs-read=* --trace-warnings",
       ),
       "--max-old-space-size=4096 --trace-warnings",
+    );
+  });
+
+  it("keeps a quoted value whole, so a path with a space neither survives in part nor leaves a stray quote", () => {
+    assert.equal(
+      stripPermissionFlags(
+        '--allow-fs-read="C:\\Program Files\\x" --require "C:\\Program Files\\hook.js" \'--permission\'',
+      ),
+      '--require "C:\\Program Files\\hook.js"',
     );
   });
 
@@ -1139,7 +1148,7 @@ describe("launcher Node handoff from an oam host under --permission", () => {
     assert.equal(recordedSpawnNodeOptions(run), "--max-old-space-size=4096");
     assert.match(
       run.stderr,
-      /^electron-mcp: this oam 0\.25\.0 process runs under --permission, so Node runs the server under --permission too \(no grants\)\.$/m,
+      /^electron-mcp: this oam 0\.25\.0 process runs under --permission, so Node runs the server under --permission too \(no grants; needs Node 22\.13 or newer\)\.$/m,
     );
     // Served under a permission model, so the "WITHOUT --permission" line
     // would be false here.
