@@ -6,6 +6,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+### Fixed
+- **`NODE_OPTIONS` is split the way oam splits it: quoted values stay whole.** `stripPermissionFlags` and `hostUnderPermission` now tokenize on whitespace with single/double quotes grouping, so a quoted `--allow-fs-read=` path with a space is removed as one token instead of leaving a dangling fragment, and a quoted `--permission` is still recognised.
+
 ## [1.8.1] — 2026-12-16
 
 ### Security
