@@ -1,9 +1,10 @@
 import assert from "node:assert/strict";
 import { dirname, resolve } from "node:path";
-import { describe, it } from "node:test";
+import { after, describe, it } from "node:test";
 import { fileURLToPath } from "node:url";
 import { build } from "esbuild";
-import ts from "typescript";
+import * as tsAst from "typescript/ast";
+import { API as TsApi } from "typescript/sync";
 
 /**
  * The shipped bundle's capability surface, pinned.
@@ -80,28 +81,48 @@ async function bundleServer(): Promise<Bundle> {
 
 type AstCounts = { envReads: number; createRequireCalls: number };
 
-/** Walk the bundle's AST and count the two shapes the sandbox rationale rests on. */
+/**
+ * Walk the bundle's AST and count the two shapes the sandbox rationale rests on.
+ *
+ * TypeScript 7 no longer exposes the classic in-process compiler API: the
+ * `typescript` root export is a version stub, and parsing moved to a worker
+ * reached through `typescript/sync` (AST node handles are proxies walked with
+ * `typescript/ast`'s `getChildren`). One API session is opened for the whole
+ * test file and closed in `after`, so the four calls below share the one
+ * worker start.
+ */
+const tsApi = new TsApi({ cwd: repoRoot });
+after(() => tsApi.close());
+
 function countInAst(text: string): AstCounts {
-  const source = ts.createSourceFile("bundle.js", text, ts.ScriptTarget.Latest, true, ts.ScriptKind.JS);
+  const retained = tsApi.createSourceFile("bundle.js", text, { scriptKind: tsAst.ScriptKind.JS });
   const counts: AstCounts = { envReads: 0, createRequireCalls: 0 };
-  const isIdentifier = (node: ts.Node, name: string) => ts.isIdentifier(node) && node.text === name;
-  const visit = (node: ts.Node) => {
+  const isIdentifier = (node: tsAst.Node, name: string) => tsAst.isIdentifier(node) && node.text === name;
+  const visit = (node: tsAst.Node) => {
     // process.env and process["env"], as a property access in executable code.
-    if (ts.isPropertyAccessExpression(node) && isIdentifier(node.expression, "process") && node.name.text === "env") {
+    if (
+      tsAst.isPropertyAccessExpression(node) &&
+      isIdentifier(node.expression, "process") &&
+      node.name.text === "env"
+    ) {
       counts.envReads++;
     }
     if (
-      ts.isElementAccessExpression(node) &&
+      tsAst.isElementAccessExpression(node) &&
       isIdentifier(node.expression, "process") &&
-      ts.isStringLiteral(node.argumentExpression) &&
+      tsAst.isStringLiteral(node.argumentExpression) &&
       node.argumentExpression.text === "env"
     ) {
       counts.envReads++;
     }
-    if (ts.isCallExpression(node) && isIdentifier(node.expression, "createRequire")) counts.createRequireCalls++;
-    ts.forEachChild(node, visit);
+    if (tsAst.isCallExpression(node) && isIdentifier(node.expression, "createRequire")) counts.createRequireCalls++;
+    for (const child of tsAst.getChildren(node)) visit(child);
   };
-  visit(source);
+  try {
+    visit(retained.sourceFile);
+  } finally {
+    retained.dispose();
+  }
   return counts;
 }
 
