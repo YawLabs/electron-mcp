@@ -49,7 +49,7 @@ function registryReply(version: string, compliance: string): string {
 
 /** The fixture the online cases use: no drift, so the run reaches the registry check. */
 function cleanFixture(): string {
-  return fixture({ compliance: "0.21.5", readme: "Tested with Yaw MCP 1.2.11 or newer.\n" });
+  return fixture({ compliance: "0.21.5", readme: "Tested with Yaw MCP 1.2.12 or newer.\n" });
 }
 
 /**
@@ -101,7 +101,7 @@ describe("check-yaw-mcp-floor run through a link", () => {
 
 describe("check-yaw-mcp-floor catches drift", () => {
   it("passes a tree with the pinned range and a current claim", () => {
-    const root = fixture({ compliance: "0.21.5", readme: "Tested with Yaw MCP 1.2.11 or newer.\n" });
+    const root = fixture({ compliance: "0.21.5", readme: "Tested with Yaw MCP 1.2.12 or newer.\n" });
     const r = runChecker(root);
     assert.equal(r.code, 0, r.out);
   });
@@ -114,7 +114,7 @@ describe("check-yaw-mcp-floor catches drift", () => {
   });
 
   it("does not require the devDependency at all", () => {
-    const r = runChecker(fixture({ readme: "Tested with Yaw MCP 1.2.11 or newer.\n" }));
+    const r = runChecker(fixture({ readme: "Tested with Yaw MCP 1.2.12 or newer.\n" }));
     assert.equal(r.code, 0, r.out);
   });
 
@@ -145,7 +145,7 @@ describe("check-yaw-mcp-floor catches drift", () => {
   });
 
   it("flags an unparseable package.json", () => {
-    const root = fixture({ compliance: "0.21.5", readme: "Tested with Yaw MCP 1.2.11 or newer.\n" });
+    const root = fixture({ compliance: "0.21.5", readme: "Tested with Yaw MCP 1.2.12 or newer.\n" });
     writeFileSync(join(root, "package.json"), "{not json");
     const r = runChecker(root);
     assert.equal(r.code, 1, r.out);
@@ -153,7 +153,7 @@ describe("check-yaw-mcp-floor catches drift", () => {
   });
 
   it("flags a missing package.json", () => {
-    const root = fixture({ compliance: "0.21.5", readme: "Tested with Yaw MCP 1.2.11 or newer.\n" });
+    const root = fixture({ compliance: "0.21.5", readme: "Tested with Yaw MCP 1.2.12 or newer.\n" });
     rmSync(join(root, "package.json"));
     const r = runChecker(root);
     assert.equal(r.code, 1, r.out);
@@ -164,7 +164,7 @@ describe("check-yaw-mcp-floor catches drift", () => {
     const old = runChecker(fixture({ compliance: "0.21.5", readme: "Tested with Yaw MCP v0.0.1 or later.\n" }));
     assert.equal(old.code, 1, old.out);
     assert.match(old.out, /says 0\.0\.1/);
-    const current = runChecker(fixture({ compliance: "0.21.5", readme: "Tested with Yaw MCP v1.2.11 or newer.\n" }));
+    const current = runChecker(fixture({ compliance: "0.21.5", readme: "Tested with Yaw MCP v1.2.12 or newer.\n" }));
     assert.equal(current.code, 0, current.out);
   });
 
@@ -186,13 +186,13 @@ describe("check-yaw-mcp-floor staleness check (online, stubbed fetch)", () => {
   });
 
   it("warns when the latest release pins a different mcp-compliance range", () => {
-    const r = runCheckerWithRegistry(cleanFixture(), registryReply("1.2.11", "9.9.9"));
+    const r = runCheckerWithRegistry(cleanFixture(), registryReply("1.2.12", "9.9.9"));
     assert.equal(r.code, 0, r.out);
-    assert.match(r.out, /WARNING: @yawlabs\/mcp 1\.2\.11 is the latest \(mcp-compliance 9\.9\.9\)/);
+    assert.match(r.out, /WARNING: @yawlabs\/mcp 1\.2\.12 is the latest \(mcp-compliance 9\.9\.9\)/);
   });
 
   it("reports the floor as current when the latest release matches it", () => {
-    const r = runCheckerWithRegistry(cleanFixture(), registryReply("1.2.11", "0.21.5"));
+    const r = runCheckerWithRegistry(cleanFixture(), registryReply("1.2.12", "0.21.5"));
     assert.equal(r.code, 0, r.out);
     assert.match(r.out, /current: matches the latest @yawlabs\/mcp release/);
   });
