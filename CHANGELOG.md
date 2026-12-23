@@ -6,6 +6,31 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+### Changed
+- **The oam floor is now 0.29.0** (`OAM_MIN` in `bin/electron-mcp.mjs`), the latest
+  oam release. 0.29.0 changes no runtime behavior: the v0.28.0..v0.29.0 diff is
+  conformance-harness only (`xtask/` -- the #546 watchdog-probe distinction and
+  two HTTP/2 GOAWAY cases), with every `crates/` runtime file byte-identical
+  between the tags (measured on the local oam checkout), so nothing in the
+  launcher calls anything new. The hostable node-flag tables are likewise
+  unchanged between the tags. Verified on the installed oam 0.29.0
+  (`oam --version` -> "oam 0.29.0", Node 26.15.1) hosted as `oam run dist/index.js`:
+  a full MCP handshake listing all 18 tools, typecheck clean, suite green. The
+  `--permission` / `NODE_OPTIONS` notes were re-measured on 0.29.0 and hold (a
+  `--permission` host's plain Node child still gets `--allow-env=` in its
+  `NODE_OPTIONS` and Node still exits 9 on it; `NODE_OPTIONS="--permission
+  --allow-fs-read=*" oam --permission` still reads the filesystem; a
+  `--permission` arriving through `NODE_OPTIONS` is still applied without being
+  listed in `process.execArgv`). 0.28.0 and older are now below the floor and
+  passed over. Launcher notes, README and the launcher/yaw-mcp-floor test
+  fixtures moved to the new floor.
+- **The Yaw MCP floor is now 1.2.13** (`YAW_MCP_MIN` in
+  `scripts/check-yaw-mcp-floor.mjs`, and the README's "Tested with" line).
+  1.2.13 still pins `@yawlabs/mcp-compliance` `0.21.5` exactly, so
+  `YAW_MCP_COMPLIANCE_RANGE` is unchanged and this repo has no such devDependency
+  change. 1.2.13's changes are the gateway's own oam floor moving to 0.29.0 plus
+  re-measured 0.29.0 notes: nothing in the server-repo contract changes.
+
 ## [1.8.4] — 2026-12-21
 
 ### Changed
